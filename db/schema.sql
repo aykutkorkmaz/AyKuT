@@ -104,3 +104,9 @@ SELECT date_part('year', first_seen)::int AS year, port_id, port_name, mmsi, imo
        sum(co2_kg) / 1000 AS co2_t, sum(nox_kg) AS nox_kg, sum(sox_kg) AS sox_kg, sum(pm_kg) AS pm_kg
 FROM v_logbook
 GROUP BY 1, 2, 3, 4, 5, 6;
+
+-- How far raw positions have been archived; positions are only deleted up to this date.
+CREATE TABLE IF NOT EXISTS archive_state (
+    name            text PRIMARY KEY,
+    archived_until  date NOT NULL               -- last UTC day fully exported
+);

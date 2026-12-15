@@ -84,16 +84,27 @@ def last_positions(conn, since_hours: int = 2) -> dict[int, Position]:
 
 
 def delete_old_positions(conn, keep_days: int) -> int:
-    """Raw positions older than keep_days are dropped; calls and emissions are kept for good.
-    Positions of calls still open are kept whatever their age."""
+    """Raw positions older than keep_days are dropped, but only days already archived
+    (archive_state); calls and emissions are kept for good. Positions of open calls are kept."""
     cur = conn.execute(
         """DELETE FROM positions p WHERE p.ts < now() - make_interval(days => %s)
+             AND p.ts < (SELECT a.archived_until + 1 FROM archive_state a WHERE a.name = 'positions')
              AND NOT EXISTS (SELECT 1 FROM port_calls c WHERE c.status = 'open' AND c.mmsi = p.mmsi
                              AND c.port_id = p.port_id AND p.ts >= c.first_seen)""",
         (keep_days,),
     )
     conn.commit()
     return cur.rowcount
+
+
+def unarchived_old_positions(conn, keep_days: int) -> int:
+    row = conn.execute(
+        """SELECT count(*) AS n FROM positions WHERE ts < now() - make_interval(days => %s)
+             AND ts >= COALESCE((SELECT archived_until + 1 FROM archive_state WHERE name = 'positions'),
+                                '-infinity'::timestamptz)""",
+        (keep_days,),
+    ).fetchone()
+    return row["n"]
 
 
 def upsert_static(conn, statics: list[Static]) -> None:

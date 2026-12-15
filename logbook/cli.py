@@ -159,7 +159,11 @@ def cmd_hourly(settings, args) -> None:
             log.info("pruned %d positions of vessels below the port's length limit", pruned)
         dropped = db.delete_old_positions(conn, settings.keep_positions_days)
         if dropped:
-            log.info("deleted %d positions older than %d days", dropped, settings.keep_positions_days)
+            log.info("deleted %d archived positions older than %d days", dropped, settings.keep_positions_days)
+        waiting = db.unarchived_old_positions(conn, settings.keep_positions_days)
+        if waiting:
+            log.warning("%d positions are past the %d-day limit but not archived yet; they are kept until "
+                        "`python -m logbook export --mark` has saved them", waiting, settings.keep_positions_days)
         now = datetime.now(timezone.utc)
         power_table, factors = load_aux_boiler_power(), load_emission_factors()
         for port in ports:
@@ -175,6 +179,18 @@ def cmd_hourly(settings, args) -> None:
                 "Yearly by ship": db.fetch_view(conn, "v_yearly_ship_port", "ORDER BY year DESC, co2_t DESC NULLS LAST"),
             })
             log.info("Google Sheet updated")
+
+
+def cmd_export(settings, args) -> None:
+    from pathlib import Path
+
+    from .archive import export
+
+    with db.connect(_need(settings.database_url, "DATABASE_URL")) as conn:
+        db.init_schema(conn)
+        until = datetime.strptime(args.until, "%Y-%m-%d").date() if args.until else None
+        res = export(conn, Path(args.out), until=until, mark=args.mark)
+    print(f"exported {res['days']} day(s), {res['positions']} positions, {res['from']} .. {res['until']}")
 
 
 def cmd_coverage(settings, args) -> None:
@@ -201,11 +217,16 @@ def main(argv=None) -> None:
                    help="keep polling for this many minutes (0 = one poll)")
     h.add_argument("--interval", type=float, default=60, help="seconds between polls")
     h.add_argument("--skip-ais", action="store_true", help="only reprocess stored data")
+    e = sub.add_parser("export", help="save old data to compressed CSV files")
+    e.add_argument("--out", default="archive", help="output folder")
+    e.add_argument("--until", help="last UTC day to export (YYYY-MM-DD), default yesterday")
+    e.add_argument("--mark", action="store_true",
+                   help="record the export so the database may delete those positions after the retention period")
     c = sub.add_parser("coverage")
     c.add_argument("--days", type=int, default=7)
     args = parser.parse_args(argv)
     settings = settings_from_env()
-    {"init-db": cmd_init_db, "hourly": cmd_hourly, "coverage": cmd_coverage}[args.command](settings, args)
+    {"init-db": cmd_init_db, "hourly": cmd_hourly, "export": cmd_export, "coverage": cmd_coverage}[args.command](settings, args)
 
 
 if __name__ == "__main__":

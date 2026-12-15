@@ -88,6 +88,14 @@ changed speed by 1 kn or its status, or 10 minutes passed. Raw positions are kep
 (`KEEP_POSITIONS_DAYS`); port calls and emissions are kept for good. GitHub can start scheduled runs late,
 so a few minutes an hour may be missed; an always-on server avoids that.
 
+## Archive
+
+Nothing is deleted before it is archived. `python -m logbook export --out archive --mark` writes one
+compressed CSV per UTC day (`positions/YYYY/MM/positions_YYYY-MM-DD.csv.gz`) plus full copies of the
+ports, vessels, port_calls and call_emissions tables, and records the last archived day. The hourly job deletes
+raw positions only when they are both older than `KEEP_POSITIONS_DAYS` and already archived; until then it
+keeps them and logs a warning.
+
 ## Coverage test
 
 Free AIS coverage of Izmir Bay is not guaranteed. After a week of hourly runs:
