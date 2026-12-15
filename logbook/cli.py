@@ -9,10 +9,12 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 from . import ais, db, emissions, specs
 from .calls import advance, close_if_stale
+from .thinning import thin
 from .config import (load_aux_boiler_power, load_emission_factors, load_ports, load_vessel_overrides,
                      settings_from_env)
 
@@ -109,32 +111,50 @@ def process_port(conn, port, settings, power_table, factors, now) -> int:
     return len(touched)
 
 
+def collect_once(conn, settings, ports, last_stored, stream_seconds: int = 0) -> int:
+    """One collection pass: area snapshot (plus optional stream), thinned, stored. Returns rows stored."""
+    positions, statics = [], []
+    try:
+        positions, statics = ais.snapshot(settings.ais_api_key, ports)
+    except Exception as exc:  # a failed poll is skipped, the loop goes on
+        log.warning("AIS snapshot failed: %s", exc)
+    if stream_seconds > 0:
+        try:
+            p2, s2 = ais.sample(settings.ais_ws_url, settings.ais_api_key, ports, stream_seconds)
+            positions += p2
+            statics += s2
+        except Exception as exc:
+            log.warning("AIS stream failed: %s", exc)
+    db.upsert_static(conn, statics)
+    return db.insert_positions(conn, thin(positions, last_stored), ports)
+
+
 def cmd_hourly(settings, args) -> None:
     ports = load_ports()
-    now = datetime.now(timezone.utc)
     with db.connect(_need(settings.database_url, "DATABASE_URL")) as conn:
         db.init_schema(conn)
         db.sync_ports(conn, ports)
         if not args.skip_ais:
-            seconds = args.seconds or settings.listen_seconds
-            positions, statics = [], []
-            try:
-                positions, statics = ais.snapshot(settings.ais_api_key, ports)
-            except Exception as exc:  # the stream below still runs
-                log.warning("AIS snapshot failed: %s", exc)
-            if seconds > 0:
-                p2, s2 = ais.sample(settings.ais_ws_url, settings.ais_api_key, ports, seconds)
-                positions += p2
-                statics += s2
-            db.upsert_static(conn, statics)
-            stored = db.insert_positions(conn, positions, ports)
-            log.info("stored %d new positions", stored)
-        if not args.skip_ais:
+            last_stored = db.last_positions(conn)
+            loop_until = time.monotonic() + args.loop_minutes * 60
+            polls = stored = 0
+            while True:
+                started = time.monotonic()
+                stored += collect_once(conn, settings, ports, last_stored, args.seconds or settings.listen_seconds)
+                polls += 1
+                if time.monotonic() + args.interval > loop_until:
+                    break
+                time.sleep(max(0.0, args.interval - (time.monotonic() - started)))
+            log.info("%d polls, %d positions stored", polls, stored)
             fill_imo(conn, settings.ais_api_key)
         refresh_specs(conn, load_vessel_overrides())
         pruned = db.prune_small_vessels(conn)
         if pruned:
-            log.info("pruned %d positions of small vessels", pruned)
+            log.info("pruned %d positions of vessels below the port's length limit", pruned)
+        dropped = db.delete_old_positions(conn, settings.keep_positions_days)
+        if dropped:
+            log.info("deleted %d positions older than %d days", dropped, settings.keep_positions_days)
+        now = datetime.now(timezone.utc)
         power_table, factors = load_aux_boiler_power(), load_emission_factors()
         for port in ports:
             n = process_port(conn, port, settings, power_table, factors, now)
@@ -170,7 +190,10 @@ def main(argv=None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init-db")
     h = sub.add_parser("hourly")
-    h.add_argument("--seconds", type=int, help="how long to listen to the AIS stream")
+    h.add_argument("--seconds", type=int, default=0, help="also listen to the AIS stream this long per poll")
+    h.add_argument("--loop-minutes", type=float, default=0,
+                   help="keep polling for this many minutes (0 = one poll)")
+    h.add_argument("--interval", type=float, default=60, help="seconds between polls")
     h.add_argument("--skip-ais", action="store_true", help="only reprocess stored data")
     c = sub.add_parser("coverage")
     c.add_argument("--days", type=int, default=7)

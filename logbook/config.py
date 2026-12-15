@@ -141,6 +141,7 @@ class Settings:
     close_gap_hours: float
     sheet_id: str | None
     google_service_account_json: str | None
+    keep_positions_days: int
 
 
 def settings_from_env() -> Settings:
@@ -148,8 +149,9 @@ def settings_from_env() -> Settings:
         database_url=os.environ.get("DATABASE_URL"),
         ais_ws_url=os.environ.get("AIS_WS_URL", "wss://ais.openwaters.io/v0/stream"),
         ais_api_key=os.environ.get("AIS_API_KEY"),
-        listen_seconds=int(os.environ.get("AIS_LISTEN_SECONDS", "240")),
+        listen_seconds=int(os.environ.get("AIS_LISTEN_SECONDS", "0")),
         close_gap_hours=float(os.environ.get("CALL_CLOSE_GAP_HOURS", "3")),
         sheet_id=os.environ.get("GOOGLE_SHEET_ID"),
         google_service_account_json=os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON"),
+        keep_positions_days=int(os.environ.get("KEEP_POSITIONS_DAYS", "60")),
     )

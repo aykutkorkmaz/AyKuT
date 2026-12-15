@@ -72,6 +72,30 @@ def insert_positions(conn, positions: list[Position], ports: list[Port]) -> int:
     return n
 
 
+def last_positions(conn, since_hours: int = 2) -> dict[int, Position]:
+    """Latest stored position per vessel, to seed position thinning."""
+    rows = conn.execute(
+        """SELECT DISTINCT ON (mmsi) mmsi, ts, lat, lon, sog_kn, cog_deg, nav_status FROM positions
+           WHERE ts > now() - make_interval(hours => %s) ORDER BY mmsi, ts DESC""",
+        (since_hours,),
+    ).fetchall()
+    return {r["mmsi"]: Position(r["mmsi"], r["ts"], r["lat"], r["lon"], r["sog_kn"], r["cog_deg"], r["nav_status"])
+            for r in rows}
+
+
+def delete_old_positions(conn, keep_days: int) -> int:
+    """Raw positions older than keep_days are dropped; calls and emissions are kept for good.
+    Positions of calls still open are kept whatever their age."""
+    cur = conn.execute(
+        """DELETE FROM positions p WHERE p.ts < now() - make_interval(days => %s)
+             AND NOT EXISTS (SELECT 1 FROM port_calls c WHERE c.status = 'open' AND c.mmsi = p.mmsi
+                             AND c.port_id = p.port_id AND p.ts >= c.first_seen)""",
+        (keep_days,),
+    )
+    conn.commit()
+    return cur.rowcount
+
+
 def upsert_static(conn, statics: list[Static]) -> None:
     with conn.cursor() as cur:
         for s in statics:
@@ -132,7 +156,7 @@ def vessels_with_positions(conn, port: Port) -> list[dict]:
     """Vessels long enough to log, with positions in this port that are newer than their latest call."""
     return conn.execute(
         """SELECT DISTINCT v.* FROM positions p JOIN vessels v USING (mmsi)
-           WHERE p.port_id = %s AND v.length_m >= %s
+           WHERE p.port_id = %s AND COALESCE(v.length_m, 0) >= %s
              AND p.ts > COALESCE((SELECT max(last_seen) FROM port_calls c
                                   WHERE c.port_id = p.port_id AND c.mmsi = p.mmsi), '-infinity')""",
         (port.port_id, port.min_length_m),

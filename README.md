@@ -13,10 +13,10 @@ Everything runs on free services and open data.
 ## How it works
 
 ```
-GitHub Actions (every hour at :17 UTC)
-  └─ python -m logbook hourly
-       1. listen to a free AIS stream for 4 minutes, only inside each port's zone
-       2. store positions and AIS ship data (name, IMO, type, length, beam, draught)
+GitHub Actions (a run starts every hour and polls for 55 minutes)
+  └─ python -m logbook hourly --loop-minutes 55 --interval 60
+       1. once a minute, take a snapshot of every vessel inside each port's zone
+       2. store positions (thinned, see below) and AIS ship data (name, type, length, beam)
        3. look up gross tonnage, build year and flag on Wikidata by IMO number (once a month per ship)
        4. open, extend and close port calls; find berth arrival and departure
        5. estimate energy and emissions for each call
@@ -26,8 +26,8 @@ Supabase Postgres (free)  ← tables: ports, vessels, positions, port_calls, cal
 ```
 
 The port list is [`config/ports.csv`](config/ports.csv). Adding a port means adding one row: a zone box
-(approach, anchorage and berth), a berth box, and the minimum ship length to log (100 m keeps bay ferries
-and tugs out). Izmir's boxes are approximate and should be checked on a map.
+(approach, anchorage and berth), a berth box, and the minimum ship length to log (0 = every vessel,
+including ferries, tugs and small craft). Izmir's boxes are approximate and should be checked on a map.
 
 ## Data sources and their terms
 
@@ -75,6 +75,14 @@ power table should be updated to the Fourth IMO GHG Study's Table 17 values.
 
 The repository is public, so GitHub Actions minutes are free. Secrets stay private, and the logbook data lives
 in the database, not in the repository.
+
+## Collection frequency and storage
+
+AISHub, the main source for the Aegean, refreshes about once a minute, so one poll a minute is the useful
+maximum. To keep the free 500 MB database enough, a position is stored only when the vessel moved 50 m,
+changed speed by 1 kn or its status, or 10 minutes passed. Raw positions are kept 60 days
+(`KEEP_POSITIONS_DAYS`); port calls and emissions are kept for good. GitHub can start scheduled runs late,
+so a few minutes an hour may be missed; an always-on server avoids that.
 
 ## Coverage test
 
