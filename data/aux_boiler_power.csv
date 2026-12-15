@@ -1,0 +1,11 @@
+ship_class,gt_min,gt_max,engine,at_sea_kw,manoeuvring_kw,berth_kw,anchor_kw,source
+cruise,0,2000,aux,450,580,450,450,ICCT 2017 Appendix C
+cruise,2000,10000,aux,450,580,450,450,ICCT 2017 Appendix C
+cruise,10000,60000,aux,3500,5460,3500,3500,ICCT 2017 Appendix C
+cruise,60000,100000,aux,11480,14900,11480,11480,ICCT 2017 Appendix C
+cruise,100000,10000000,aux,11480,14900,11480,11480,ICCT 2017 Appendix C
+cruise,0,2000,boiler,0,250,250,250,ICCT 2017 Appendix D
+cruise,2000,10000,boiler,0,250,250,250,ICCT 2017 Appendix D
+cruise,10000,60000,boiler,0,1000,1000,1000,ICCT 2017 Appendix D
+cruise,60000,100000,boiler,0,500,500,500,ICCT 2017 Appendix D
+cruise,100000,10000000,boiler,0,500,500,500,ICCT 2017 Appendix D

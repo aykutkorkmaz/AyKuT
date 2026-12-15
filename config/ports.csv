@@ -1,0 +1,2 @@
+port_id,name,country,active,zone_min_lat,zone_min_lon,zone_max_lat,zone_max_lon,berth_min_lat,berth_min_lon,berth_max_lat,berth_max_lon,min_length_m,notes
+TRIZM,Izmir Alsancak (cruise),TR,true,38.38,26.95,38.50,27.20,38.436,27.135,38.452,27.165,100,Approximate boxes. Zone = inner Izmir Bay incl. anchorage; berth = Alsancak port quays (port centre 38.4422N 27.1525E per Wikipedia). Verify on a map before publishing.

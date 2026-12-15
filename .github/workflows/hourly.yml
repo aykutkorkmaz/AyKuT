@@ -1,0 +1,34 @@
+name: Hourly logbook run
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # every hour at :17 (UTC); off the hour, when GitHub's scheduler is less busy
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Seconds to listen to the AIS stream"
+        default: "240"
+
+concurrency:
+  group: hourly-logbook
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Collect AIS, update calls and emissions, refresh the sheet
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AIS_API_KEY: ${{ secrets.AIS_API_KEY }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          AIS_LISTEN_SECONDS: ${{ github.event.inputs.seconds || '240' }}
+        run: python -m logbook hourly

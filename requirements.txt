@@ -1,0 +1,4 @@
+websockets>=12
+psycopg[binary]>=3.1
+requests>=2.31
+gspread>=6.0
