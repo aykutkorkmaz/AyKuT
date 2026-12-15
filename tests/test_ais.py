@@ -59,3 +59,11 @@ def test_parse_geojson_feature():
     assert pos.lat == 38.4316 and pos.lon == 27.0713 and pos.sog_kn == 12
     assert pos.ts.hour == 13
     assert st.imo == 9320099 and st.length_m == 294 and st.call_sign == "3EJF3"
+
+
+def test_parse_detail():
+    from logbook.ais import parse_detail
+
+    out = parse_detail({"properties": {"imo": 9320099, "particulars": {"gross_tonnage": 92409, "year_built": 2007}}})
+    assert out == {"imo": 9320099, "gross_tonnage": 92409.0, "year_built": 2007}
+    assert parse_detail({"properties": {"imo": 1234}}) == {}

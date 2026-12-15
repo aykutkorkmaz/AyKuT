@@ -220,3 +220,34 @@ def snapshot(api_key: str | None, ports: list[Port], base: str = REST_BASE,
             if st:
                 statics.append(st)
     return positions, statics
+
+
+def vessel_detail(mmsi: int, api_key: str | None, base: str = REST_BASE, timeout: int = 30) -> dict:
+    """GET {base}/v1/vessels/{mmsi}: last report plus static data (IMO, destination) and particulars."""
+    import requests
+
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/geo+json, application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    resp = requests.get(f"{base}/v1/vessels/{int(mmsi):09d}", headers=headers, timeout=timeout)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def parse_detail(payload: dict) -> dict:
+    """Pick IMO and particulars out of a vessel detail response; unknown shapes give {}."""
+    props = payload.get("properties") or {}
+    out: dict = {}
+    imo = _first(props, "imo", "imo_number")
+    if imo and str(imo).isdigit() and 1000000 <= int(imo) <= 9999999:
+        out["imo"] = int(imo)
+    part = props.get("particulars") or {}
+    gt = _first(part, "gross_tonnage", "gt", "tonnage_gross", "grossTonnage")
+    if isinstance(gt, dict):
+        gt = gt.get("value")
+    if _num(gt):
+        out["gross_tonnage"] = _num(gt)
+    year = _first(part, "year_built", "built", "year")
+    if year and str(year)[:4].isdigit():
+        out["year_built"] = int(str(year)[:4])
+    return out

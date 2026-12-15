@@ -32,6 +32,29 @@ def cmd_init_db(settings, _args) -> None:
     log.info("database ready")
 
 
+def fill_imo(conn, api_key) -> None:
+    logged = False
+    for row in db.vessels_missing_imo(conn):
+        try:
+            payload = ais.vessel_detail(row["mmsi"], api_key)
+        except Exception as exc:
+            log.warning("vessel detail failed for %s: %s", row["mmsi"], exc)
+            continue
+        if not logged:
+            props = payload.get("properties") or {}
+            log.info("vessel detail keys: %s; particulars keys: %s", sorted(props.keys()),
+                     sorted((props.get("particulars") or {}).keys()))
+            logged = True
+        info = ais.parse_detail(payload)
+        db.set_imo(conn, row["mmsi"], info.get("imo"))
+        extra = {k: v for k, v in info.items() if k in ("gross_tonnage", "year_built")}
+        if extra:  # keep specs_checked_at untouched so the Wikidata lookup still runs
+            conn.execute("UPDATE vessels SET gross_tonnage=COALESCE(%s, gross_tonnage), "
+                         "year_built=COALESCE(%s, year_built) WHERE mmsi=%s",
+                         (extra.get("gross_tonnage"), extra.get("year_built"), row["mmsi"]))
+    conn.commit()
+
+
 def refresh_specs(conn, overrides: dict) -> None:
     for v in db.vessels_needing_specs(conn):
         fields = specs.wikidata_by_imo(v["imo"])
@@ -106,6 +129,8 @@ def cmd_hourly(settings, args) -> None:
             db.upsert_static(conn, statics)
             stored = db.insert_positions(conn, positions, ports)
             log.info("stored %d new positions", stored)
+        if not args.skip_ais:
+            fill_imo(conn, settings.ais_api_key)
         refresh_specs(conn, load_vessel_overrides())
         pruned = db.prune_small_vessels(conn)
         if pruned:

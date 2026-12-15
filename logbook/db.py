@@ -93,6 +93,24 @@ def upsert_static(conn, statics: list[Static]) -> None:
     conn.commit()
 
 
+def vessels_missing_imo(conn, limit: int = 20) -> list[dict]:
+    """Long-enough vessels seen in a port whose IMO is still unknown and not looked up recently."""
+    return conn.execute(
+        """SELECT DISTINCT v.mmsi FROM vessels v JOIN positions p USING (mmsi) JOIN ports o USING (port_id)
+           WHERE v.imo IS NULL AND v.length_m >= o.min_length_m
+             AND (v.specs_checked_at IS NULL OR v.specs_checked_at < now() - interval '7 days')
+           LIMIT %s""",
+        (limit,),
+    ).fetchall()
+
+
+def set_imo(conn, mmsi: int, imo: int | None) -> None:
+    if imo:
+        conn.execute("UPDATE vessels SET imo=%s, updated_at=now() WHERE mmsi=%s", (imo, mmsi))
+    else:
+        conn.execute("UPDATE vessels SET specs_checked_at=now() WHERE mmsi=%s", (mmsi,))
+
+
 def vessels_needing_specs(conn, recheck_days: int = 30) -> list[dict]:
     return conn.execute(
         """SELECT * FROM vessels WHERE imo IS NOT NULL
