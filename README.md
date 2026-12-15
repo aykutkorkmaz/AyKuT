@@ -96,6 +96,11 @@ ports, vessels, port_calls and call_emissions tables, and records the last archi
 raw positions only when they are both older than `KEEP_POSITIONS_DAYS` and already archived; until then it
 keeps them and logs a warning.
 
+The **Daily archive** workflow does this every night at 03:30 Istanbul time and saves the files to a private
+repository (`AyKuT-archive` by default, or the `ARCHIVE_REPO` variable). It needs the secret `ARCHIVE_TOKEN`:
+a fine-grained GitHub token with "Contents: read and write" on that repository only. To keep a copy on your
+computer, clone the archive repository once and `git pull` from time to time, or download it as a ZIP.
+
 ## Coverage test
 
 Free AIS coverage of Izmir Bay is not guaranteed. After a week of hourly runs:

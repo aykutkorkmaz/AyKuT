@@ -1,0 +1,61 @@
+name: Daily archive
+
+# Saves yesterday's (and any missed) days of positions plus full table copies as gzip CSV files
+# to a private archive repository. Needs the secret ARCHIVE_TOKEN: a fine-grained token with
+# "Contents: read and write" on that repository only. ARCHIVE_REPO defaults to <owner>/AyKuT-archive.
+
+on:
+  schedule:
+    - cron: "30 0 * * *"   # 03:30 in Istanbul
+  workflow_dispatch:
+
+concurrency:
+  group: daily-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+      ARCHIVE_REPO: ${{ vars.ARCHIVE_REPO || format('{0}/AyKuT-archive', github.repository_owner) }}
+    steps:
+      - name: Check secrets
+        id: check
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$ARCHIVE_TOKEN" ]; then
+            echo "::notice::DATABASE_URL or ARCHIVE_TOKEN is not set; skipping the archive (see README, Archive)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.skip != 'true'
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          repository: ${{ env.ARCHIVE_REPO }}
+          token: ${{ secrets.ARCHIVE_TOKEN }}
+          path: archive
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: steps.check.outputs.skip != 'true'
+        run: pip install -r requirements.txt
+      - name: Export, save to the archive repository, then mark as archived
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          python -m logbook export --out archive
+          cd archive
+          git config user.name "port-logbook archive"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing new"; else
+            git commit -qm "Archive up to $(date -u -d yesterday +%F)"
+            git push -q
+          fi
+          cd ..
+          # only after the push succeeded: allow the database to drop these days later
+          python -m logbook export --out "$RUNNER_TEMP/remark" --mark
