@@ -78,8 +78,9 @@ def load_ports(path: Path | None = None, only_active: bool = True) -> list[Port]
 @dataclass(frozen=True)
 class PowerRow:
     ship_class: str
-    gt_min: float
-    gt_max: float
+    size_unit: str  # gt, dwt or none
+    size_min: float
+    size_max: float
     engine: str  # aux or boiler
     kw: dict  # phase -> kW
 
@@ -90,7 +91,8 @@ def load_aux_boiler_power(path: Path | None = None) -> list[PowerRow]:
     with open(path, newline="", encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
             rows.append(PowerRow(
-                ship_class=r["ship_class"], gt_min=float(r["gt_min"]), gt_max=float(r["gt_max"]),
+                ship_class=r["ship_class"], size_unit=r["size_unit"], size_min=float(r["size_min"]),
+                size_max=float(r["size_max"]),
                 engine=r["engine"],
                 kw={"at_sea": float(r["at_sea_kw"]), "manoeuvring": float(r["manoeuvring_kw"]),
                     "berth": float(r["berth_kw"]), "anchor": float(r["anchor_kw"])},

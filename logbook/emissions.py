@@ -27,6 +27,7 @@ class VesselSpecs:
     main_engine_kw: float | None = None
     design_speed_kn: float | None = None
     ship_class: str | None = None
+    length_m: float | None = None
 
 
 @dataclass
@@ -39,11 +40,33 @@ class CallEmissions:
     notes: list = field(default_factory=list)
 
 
-def lookup_power(table: list[PowerRow], ship_class: str | None, gt: float | None, engine: str) -> dict | None:
-    if not ship_class or gt is None:
+def size_for(table: list[PowerRow], specs: "VesselSpecs") -> tuple[float | None, str | None]:
+    """Size used to pick the power bin, and a note when it is a stand-in.
+
+    Gross tonnage is used when known. Without it, ferries and general cargo ships are binned by length
+    (an assumption, noted on the call); cruise ships need their real gross tonnage."""
+    units = {r.size_unit for r in table if r.ship_class == specs.ship_class}
+    if not units:
+        return None, None
+    unit = units.pop()
+    if unit == "none":
+        return 0.0, None
+    if unit == "gt" and specs.gross_tonnage is not None:
+        return specs.gross_tonnage, None
+    length = specs.length_m
+    if specs.ship_class in ("ferry_pax", "ferry_ropax") and length:
+        return (1000.0 if length < 70 else 5000.0), "size bin from length (no gross tonnage)"
+    if specs.ship_class == "general_cargo" and length:
+        dwt = 2000.0 if length < 100 else 7500.0 if length < 130 else 15000.0
+        return dwt, "deadweight bin from length"
+    return None, None
+
+
+def lookup_power(table: list[PowerRow], ship_class: str | None, size: float | None, engine: str) -> dict | None:
+    if not ship_class or size is None:
         return None
     for row in table:
-        if row.ship_class == ship_class and row.engine == engine and row.gt_min <= gt < row.gt_max:
+        if row.ship_class == ship_class and row.engine == engine and row.size_min <= size < row.size_max:
             return row.kw
     return None
 
@@ -59,12 +82,15 @@ def compute(points: list[Point], port: Port, specs: VesselSpecs, power_table: li
             factors: dict, year: int, max_interval: timedelta = timedelta(hours=3)) -> CallEmissions:
     res = CallEmissions()
     pts = sorted(points, key=lambda p: p.ts)
-    aux = lookup_power(power_table, specs.ship_class, specs.gross_tonnage, "aux")
-    boiler = lookup_power(power_table, specs.ship_class, specs.gross_tonnage, "boiler")
+    size, size_note = size_for(power_table, specs)
+    if size_note:
+        res.notes.append(size_note)
+    aux = lookup_power(power_table, specs.ship_class, size, "aux")
+    boiler = lookup_power(power_table, specs.ship_class, size, "boiler")
     has_main = bool(specs.main_engine_kw and specs.design_speed_kn)
     if aux is None:
         res.aux_kwh = res.boiler_kwh = None
-        res.notes.append("aux/boiler not estimated: ship class or gross tonnage unknown")
+        res.notes.append("aux/boiler not estimated: ship class or size unknown")
     if not has_main:
         res.main_kwh = None
         res.notes.append("main engine not estimated: installed power or design speed unknown")

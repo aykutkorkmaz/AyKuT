@@ -15,6 +15,9 @@ def test_parse_wikidata():
 
 def test_ship_class():
     assert ship_class(60, 92409, 294) == "cruise"
-    assert ship_class(60, None, 80) is None  # small passenger ship, e.g. a bay ferry
-    assert ship_class(70, 50000, 200) is None
-    assert ship_class(70, 50000, 200, override="cruise") == "cruise"
+    assert ship_class(60, None, 80) == "ferry_pax"  # small passenger ship, e.g. a bay ferry
+    assert ship_class(70, 50000, 200) == "general_cargo"
+    assert ship_class(52, None, 30) == "service_tug"
+    assert ship_class(37, None, 14) == "yacht"
+    assert ship_class(30, None, 20) is None  # fishing: no table row yet
+    assert ship_class(80, 50000, 200, override="cruise") == "cruise"

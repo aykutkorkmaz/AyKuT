@@ -50,8 +50,11 @@ Bottom-up, per AIS interval, following the ICCT 2017 global shipping method and 
   at sea. AIS status "moored" / "at anchor" refines the stopped case.
 - **Main engine:** load = (speed / design speed)³ × 1.10 weather × 1.07 fouling × 0.85 draught, max 0.98;
   off at berth and anchor. Needs installed power and design speed, so it is left empty until they are known.
-- **Auxiliary engines and boilers:** kW by ship class, gross tonnage and phase from
-  [`data/aux_boiler_power.csv`](data/aux_boiler_power.csv) (cruise rows from ICCT 2017, Appendices C and D).
+- **Auxiliary engines and boilers:** kW by ship class, size and phase from
+  [`data/aux_boiler_power.csv`](data/aux_boiler_power.csv) (ICCT 2017, Appendices C and D). Classes come from
+  the AIS ship type: cruise, passenger ferry, general cargo, tug, yacht and other service craft. Ferries
+  without a known gross tonnage and cargo ships (whose bins are in deadweight) are binned by length; the
+  call's notes say so. Fishing vessels and tankers are not classified yet.
 - **Emission factors:** g/kWh per engine from [`data/emission_factors.csv`](data/emission_factors.csv);
   SOx × 0.2 and PM × 0.206 from 2020 for 0.5% sulphur fuel.
 

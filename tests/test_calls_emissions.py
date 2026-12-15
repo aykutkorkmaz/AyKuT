@@ -81,3 +81,19 @@ def test_unknown_specs_are_flagged_not_guessed():
 def test_main_load_cap():
     assert main_load(30, 22) == pytest.approx(min(1.0 * 1.10 * 1.07 * 0.85, 0.98))
     assert main_load(None, 22) == 0.0
+
+
+def test_ferry_without_gross_tonnage_uses_length_bin():
+    specs = VesselSpecs(ship_class="ferry_pax", length_m=38)
+    res = compute(cruise_call_points(), PORT, specs, load_aux_boiler_power(), load_emission_factors(), 2026)
+    assert res.aux_kwh == pytest.approx(11 * 186)  # Ferry-pax only, < 2,000 gt
+    assert res.boiler_kwh == 0
+    assert "size bin from length (no gross tonnage)" in res.notes
+
+
+def test_general_cargo_and_tug_rows():
+    table, ef = load_aux_boiler_power(), load_emission_factors()
+    cargo = compute(cruise_call_points(), PORT, VesselSpecs(ship_class="general_cargo", length_m=140), table, ef, 2026)
+    assert cargo.aux_kwh == pytest.approx(10 * 970 + 1 * 730)  # > 10,000 dwt: berth 970, manoeuvring 730
+    tug = compute(cruise_call_points(), PORT, VesselSpecs(ship_class="service_tug"), table, ef, 2026)
+    assert tug.aux_kwh == pytest.approx(11 * 50)

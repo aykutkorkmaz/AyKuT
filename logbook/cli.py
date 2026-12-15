@@ -101,10 +101,11 @@ def process_port(conn, port, settings, power_table, factors, now) -> int:
         pts = db.positions(conn, port.port_id, call.mmsi, after=call.first_seen - timedelta(seconds=1),
                            until=call.last_seen)
         cls = v.get("ship_class") or specs.ship_class(v.get("ais_ship_type"), v.get("gross_tonnage"), v.get("length_m"))
-        if cls and not v.get("ship_class"):
+        if cls and cls != v.get("ship_class"):
             conn.execute("UPDATE vessels SET ship_class=%s WHERE mmsi=%s", (cls, call.mmsi))
         spec = emissions.VesselSpecs(gross_tonnage=v.get("gross_tonnage"), main_engine_kw=v.get("main_engine_kw"),
-                                     design_speed_kn=v.get("design_speed_kn"), ship_class=cls)
+                                     design_speed_kn=v.get("design_speed_kn"), ship_class=cls,
+                                     length_m=v.get("length_m"))
         res = emissions.compute(pts, port, spec, power_table, factors, year=call.first_seen.year)
         db.save_emissions(conn, call.call_id, emissions.METHOD_VERSION, res)
     conn.commit()

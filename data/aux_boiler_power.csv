@@ -1,11 +1,29 @@
-ship_class,gt_min,gt_max,engine,at_sea_kw,manoeuvring_kw,berth_kw,anchor_kw,source
-cruise,0,2000,aux,450,580,450,450,ICCT 2017 Appendix C
-cruise,2000,10000,aux,450,580,450,450,ICCT 2017 Appendix C
-cruise,10000,60000,aux,3500,5460,3500,3500,ICCT 2017 Appendix C
-cruise,60000,100000,aux,11480,14900,11480,11480,ICCT 2017 Appendix C
-cruise,100000,10000000,aux,11480,14900,11480,11480,ICCT 2017 Appendix C
-cruise,0,2000,boiler,0,250,250,250,ICCT 2017 Appendix D
-cruise,2000,10000,boiler,0,250,250,250,ICCT 2017 Appendix D
-cruise,10000,60000,boiler,0,1000,1000,1000,ICCT 2017 Appendix D
-cruise,60000,100000,boiler,0,500,500,500,ICCT 2017 Appendix D
-cruise,100000,10000000,boiler,0,500,500,500,ICCT 2017 Appendix D
+ship_class,size_unit,size_min,size_max,engine,at_sea_kw,manoeuvring_kw,berth_kw,anchor_kw,source
+cruise,gt,0,2000,aux,450,580,450,450,ICCT 2017 Appendix C
+cruise,gt,2000,10000,aux,450,580,450,450,ICCT 2017 Appendix C
+cruise,gt,10000,60000,aux,3500,5460,3500,3500,ICCT 2017 Appendix C
+cruise,gt,60000,100000,aux,11480,14900,11480,11480,ICCT 2017 Appendix C
+cruise,gt,100000,10000000,aux,11480,14900,11480,11480,ICCT 2017 Appendix C
+cruise,gt,0,2000,boiler,0,250,250,250,ICCT 2017 Appendix D
+cruise,gt,2000,10000,boiler,0,250,250,250,ICCT 2017 Appendix D
+cruise,gt,10000,60000,boiler,0,1000,1000,1000,ICCT 2017 Appendix D
+cruise,gt,60000,100000,boiler,0,500,500,500,ICCT 2017 Appendix D
+cruise,gt,100000,10000000,boiler,0,500,500,500,ICCT 2017 Appendix D
+ferry_pax,gt,0,2000,aux,186,186,186,186,ICCT 2017 Appendix C (Ferry-pax only)
+ferry_pax,gt,2000,10000000,aux,524,524,524,524,ICCT 2017 Appendix C (Ferry-pax only)
+ferry_pax,gt,0,10000000,boiler,0,0,0,0,ICCT 2017 Appendix D (Ferry-pax only)
+ferry_ropax,gt,0,2000,aux,105,105,105,105,ICCT 2017 Appendix C (Ferry-ro-pax)
+ferry_ropax,gt,2000,10000000,aux,710,710,710,710,ICCT 2017 Appendix C (Ferry-ro-pax)
+ferry_ropax,gt,0,10000000,boiler,0,0,0,0,ICCT 2017 Appendix D (Ferry-ro-pax)
+general_cargo,dwt,0,5000,aux,60,90,120,60,ICCT 2017 Appendix C (General cargo)
+general_cargo,dwt,5000,10000,aux,170,250,330,170,ICCT 2017 Appendix C (General cargo)
+general_cargo,dwt,10000,100000000,aux,490,730,970,490,ICCT 2017 Appendix C (General cargo)
+general_cargo,dwt,0,5000,boiler,0,0,0,0,ICCT 2017 Appendix D (General cargo)
+general_cargo,dwt,5000,10000,boiler,0,75,75,75,ICCT 2017 Appendix D (General cargo)
+general_cargo,dwt,10000,100000000,boiler,0,100,100,100,ICCT 2017 Appendix D (General cargo)
+service_tug,none,0,1,aux,50,50,50,50,ICCT 2017 Appendix C (Service-tug)
+service_tug,none,0,1,boiler,0,0,0,0,ICCT 2017 Appendix D (Service-tug)
+yacht,none,0,1,aux,130,130,130,130,ICCT 2017 Appendix C (Yacht)
+yacht,none,0,1,boiler,0,0,0,0,ICCT 2017 Appendix D (Yacht)
+service_other,none,0,1,aux,220,220,220,220,ICCT 2017 Appendix C (Service-other)
+service_other,none,0,1,boiler,0,0,0,0,ICCT 2017 Appendix D (Service-other)

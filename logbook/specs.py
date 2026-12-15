@@ -61,11 +61,27 @@ def wikidata_by_imo(imo: int, timeout: int = 30) -> dict:
 
 def ship_class(ais_ship_type: int | None, gross_tonnage: float | None, length_m: float | None,
                override: str | None = None) -> str | None:
-    """Class used to pick auxiliary/boiler power. AIS types 60-69 are passenger ships;
-    large ones are treated as cruise ships. Ferries and others need an override row."""
+    """Class used to pick auxiliary/boiler power (ICCT 2017 classes), from the AIS ship type.
+
+    60-69 passenger: cruise when large (GT >= 10,000 or length >= 150 m), otherwise a passenger ferry.
+    70-79 cargo: general cargo. 31, 32, 52 towing and tugs: tug. 36, 37 sailing and pleasure: yacht.
+    33, 50-59 (except 52) dredgers, pilots, SAR, port tenders, law enforcement: other service craft.
+    Fishing, tankers and the rest stay unclassified until a row in vessel_overrides.csv says otherwise."""
     if override:
         return override
-    if ais_ship_type is not None and 60 <= ais_ship_type <= 69:
+    t = ais_ship_type
+    if t is None:
+        return None
+    if 60 <= t <= 69:
         if (gross_tonnage or 0) >= 10000 or (length_m or 0) >= 150:
             return "cruise"
+        return "ferry_pax"
+    if 70 <= t <= 79:
+        return "general_cargo"
+    if t in (31, 32, 52):
+        return "service_tug"
+    if t in (36, 37):
+        return "yacht"
+    if t == 33 or 50 <= t <= 59:
+        return "service_other"
     return None
