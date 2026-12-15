@@ -9,6 +9,10 @@ on:
         description: "Minutes to keep polling (once a minute)"
         default: "55"
 
+permissions:
+  contents: read
+  actions: write   # lets each run start the next one
+
 concurrency:
   group: hourly-logbook
   cancel-in-progress: false
@@ -37,3 +41,11 @@ jobs:
             exit 0
           fi
           python -m logbook hourly --loop-minutes "$LOOP_MINUTES" --interval 60
+      # GitHub's hourly schedule can start late or skip; each run therefore starts the next one itself.
+      # The schedule above stays as a backup that restarts the chain if it ever breaks.
+      # To stop collecting: Actions -> "Hourly logbook run" -> "..." -> Disable workflow.
+      - name: Start the next run
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run hourly.yml --ref "${{ github.ref_name }}" -R "${{ github.repository }}"
