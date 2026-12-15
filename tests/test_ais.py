@@ -46,3 +46,16 @@ def test_subscription_uses_port_zones():
 
 def test_parse_time_iso():
     assert parse_time("2026-12-15T10:00:00Z").hour == 10
+
+
+def test_parse_geojson_feature():
+    from logbook.ais import parse_feature
+
+    f = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [27.0713, 38.4316]},
+         "properties": {"mmsi": 372497000, "name": "MSC ORCHESTRA", "type": 60, "sog": 12, "cog": 251,
+                        "nav_status": 0, "seen": "2026-12-15T13:33:58Z", "length": 294, "beam": 32,
+                        "imo": 9320099, "callsign": "3EJF3", "draught": 7.9}}
+    pos, st = parse_feature(f)
+    assert pos.lat == 38.4316 and pos.lon == 27.0713 and pos.sog_kn == 12
+    assert pos.ts.hour == 13
+    assert st.imo == 9320099 and st.length_m == 294 and st.call_sign == "3EJF3"

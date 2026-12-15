@@ -151,3 +151,72 @@ def sample(url: str, api_key: str | None, ports: list[Port], seconds: int) -> tu
             statics.append(rec)
     log.info("AIS sample: %d messages, %d positions, %d static", len(raw), len(positions), len(statics))
     return positions, statics
+
+
+# --- REST snapshot -------------------------------------------------------------------------------
+# GET {base}/v1/vessels?bbox=minLat,minLon,maxLat,maxLon returns a GeoJSON FeatureCollection of the
+# vessels heard in the last ~30 minutes, with dimensions and IMO once their static data is known.
+
+REST_BASE = "https://ais.openwaters.io"
+USER_AGENT = "port-logbook/0.1 (+https://github.com/aykutkorkmaz/AyKuT)"
+
+
+def _first(props: dict, *keys):
+    for k in keys:
+        if props.get(k) not in (None, ""):
+            return props[k]
+    return None
+
+
+def parse_feature(feature: dict) -> tuple[Position | None, Static | None]:
+    props = feature.get("properties") or {}
+    mmsi = props.get("mmsi")
+    if not mmsi:
+        return None, None
+    mmsi = int(mmsi)
+    pos = None
+    geom = feature.get("geometry") or {}
+    coords = geom.get("coordinates") if geom.get("type") == "Point" else None
+    if coords and len(coords) >= 2:
+        pos = Position(
+            mmsi=mmsi, ts=parse_time(_first(props, "seen", "time", "timestamp")), lat=float(coords[1]),
+            lon=float(coords[0]), sog_kn=_num(props.get("sog"), invalid=102.3),
+            cog_deg=_num(props.get("cog"), invalid=360), nav_status=props.get("nav_status"),
+            ship_name=_clean(props.get("name")),
+        )
+    length, beam = _num(props.get("length")), _num(props.get("beam"))
+    imo = _first(props, "imo", "imo_number")
+    static = None
+    if length or beam or imo or props.get("type") is not None:
+        static = Static(
+            mmsi=mmsi, imo=int(imo) if imo and str(imo).isdigit() and int(imo) > 0 else None,
+            name=_clean(props.get("name")), call_sign=_clean(_first(props, "callsign", "call_sign")),
+            ais_ship_type=props.get("type"), length_m=length or None, beam_m=beam or None,
+            max_draught_m=_num(props.get("draught")) or None,
+        )
+    return pos, static
+
+
+def snapshot(api_key: str | None, ports: list[Port], base: str = REST_BASE,
+             timeout: int = 30) -> tuple[list[Position], list[Static]]:
+    import requests
+
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/geo+json, application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    positions, statics = [], []
+    for p in ports:
+        bbox = f"{p.zone.min_lat},{p.zone.min_lon},{p.zone.max_lat},{p.zone.max_lon}"
+        resp = requests.get(f"{base}/v1/vessels", params={"bbox": bbox}, headers=headers, timeout=timeout)
+        resp.raise_for_status()
+        features = resp.json().get("features") or []
+        if features:
+            log.info("snapshot %s: %d vessels; property keys: %s", p.port_id, len(features),
+                     sorted((features[0].get("properties") or {}).keys()))
+        for f in features:
+            pos, st = parse_feature(f)
+            if pos:
+                positions.append(pos)
+            if st:
+                statics.append(st)
+    return positions, statics

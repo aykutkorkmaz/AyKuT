@@ -94,7 +94,15 @@ def cmd_hourly(settings, args) -> None:
         db.sync_ports(conn, ports)
         if not args.skip_ais:
             seconds = args.seconds or settings.listen_seconds
-            positions, statics = ais.sample(settings.ais_ws_url, settings.ais_api_key, ports, seconds)
+            positions, statics = [], []
+            try:
+                positions, statics = ais.snapshot(settings.ais_api_key, ports)
+            except Exception as exc:  # the stream below still runs
+                log.warning("AIS snapshot failed: %s", exc)
+            if seconds > 0:
+                p2, s2 = ais.sample(settings.ais_ws_url, settings.ais_api_key, ports, seconds)
+                positions += p2
+                statics += s2
             db.upsert_static(conn, statics)
             stored = db.insert_positions(conn, positions, ports)
             log.info("stored %d new positions", stored)
