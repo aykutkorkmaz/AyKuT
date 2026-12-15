@@ -31,4 +31,9 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           AIS_LISTEN_SECONDS: ${{ github.event.inputs.seconds || '240' }}
-        run: python -m logbook hourly
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::DATABASE_URL secret is not set yet; skipping this run (see README, Setup)."
+            exit 0
+          fi
+          python -m logbook hourly
