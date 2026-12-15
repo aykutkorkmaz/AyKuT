@@ -21,3 +21,18 @@ def test_ship_class():
     assert ship_class(37, None, 14) == "yacht"
     assert ship_class(30, None, 20) is None  # fishing: no table row yet
     assert ship_class(80, 50000, 200, override="cruise") == "cruise"
+
+
+def test_parse_ship_infobox():
+    from logbook.specs import parse_ship_infobox, power_kw_from_text, speed_kn_from_text
+
+    text = """{{Infobox ship characteristics
+| Ship power = {{convert|36|MW|hp|abbr=on}} combined
+| Ship propulsion = Diesel-electric
+| Ship speed = {{convert|21.7|kn}} (service); {{convert|23|kn}} (maximum)
+}}"""
+    out = parse_ship_infobox(text)
+    assert out == {"main_engine_kw": 36000.0, "design_speed_kn": 21.7}
+    assert power_kw_from_text("4 × 8,400 kW Wärtsilä") == 33600.0
+    assert speed_kn_from_text("23 knots") == 23.0
+    assert parse_ship_infobox("| Ship name = X") == {}

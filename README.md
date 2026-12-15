@@ -34,7 +34,8 @@ including ferries, tugs and small craft). Izmir's boxes are approximate and shou
 | Source | Used for | Terms |
 | --- | --- | --- |
 | [Open Waters AIS](https://openwaters.io/ais/) (aisstream-compatible `/v0` stream) | Positions and AIS ship data | Free personal token. Commercial use needs a paid plan or a contributing receiver. Confirm the terms for academic publication. |
-| [Wikidata](https://www.wikidata.org/) | Gross tonnage, build year, flag | CC0 |
+| [Wikidata](https://www.wikidata.org/) | Gross tonnage, build year, flag, link to the English Wikipedia article | CC0 |
+| [Wikipedia](https://en.wikipedia.org/) ship infobox | Installed power and service speed, when the article states them | CC BY-SA |
 | [`data/vessel_overrides.csv`](data/vessel_overrides.csv) | Checked specs (main engine kW, design speed, gross tonnage) | Your own entries, with their source |
 
 aisstream.io is not used because it shuts down on 31 December 2026; any aisstream-compatible stream can be

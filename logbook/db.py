@@ -135,11 +135,17 @@ def set_imo(conn, mmsi: int, imo: int | None) -> None:
         conn.execute("UPDATE vessels SET specs_checked_at=now() WHERE mmsi=%s", (mmsi,))
 
 
-def vessels_needing_specs(conn, recheck_days: int = 30) -> list[dict]:
+def vessels_needing_specs(conn, recheck_days: int = 30, missing_power_days: int = 3,
+                          override_imos: list[int] | None = None) -> list[dict]:
+    """Vessels with an IMO whose specs were never looked up, are old, lack engine power (retried every
+    few days), or have a manual override row that is not applied yet."""
     return conn.execute(
-        """SELECT * FROM vessels WHERE imo IS NOT NULL
-             AND (specs_checked_at IS NULL OR specs_checked_at < now() - make_interval(days => %s))""",
-        (recheck_days,),
+        """SELECT * FROM vessels WHERE imo IS NOT NULL AND (
+               specs_checked_at IS NULL
+            OR specs_checked_at < now() - make_interval(days => %s)
+            OR (main_engine_kw IS NULL AND specs_checked_at < now() - make_interval(days => %s))
+            OR (imo = ANY(%s) AND specs_source IS DISTINCT FROM 'override'))""",
+        (recheck_days, missing_power_days, override_imos or []),
     ).fetchall()
 
 

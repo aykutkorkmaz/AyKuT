@@ -58,9 +58,14 @@ def fill_imo(conn, api_key) -> None:
 
 
 def refresh_specs(conn, overrides: dict) -> None:
-    for v in db.vessels_needing_specs(conn):
+    for v in db.vessels_needing_specs(conn, override_imos=list(overrides)):
         fields = specs.wikidata_by_imo(v["imo"])
         source = "wikidata" if fields else v["specs_source"]
+        if fields.get("wikipedia"):
+            wp = specs.wikipedia_specs(fields["wikipedia"])
+            if wp:
+                fields.update(wp)
+                source = "wikidata+wikipedia"
         ov = overrides.get(v["imo"], {})
         fields.update(ov)
         if ov:
